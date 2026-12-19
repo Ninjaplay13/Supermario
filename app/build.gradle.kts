@@ -6,7 +6,7 @@ android {
     namespace = "com.ninjaplay.supermario"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.ninjaplay.supermario"
+        applicationId = "com.ninjaplay.pincircle"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
@@ -15,7 +15,6 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Use the Android debug signing key in CI so the APK is signed and installable.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
