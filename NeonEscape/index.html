@@ -27,7 +27,7 @@ function resize(){const r=game.getBoundingClientRect();dpr=Math.min(devicePixelR
 addEventListener('resize',resize);resize();
 function beep(f=440,d=.06){if(muted)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
 function start(){score=0;coins=0;speed=190;spawn=.5;coinSpawn=1;obstacles=[];gems=[];particles=[];player.x=W/2;player.target=W/2;playing=true;$('menu').classList.add('hidden');$('over').classList.add('hidden');$('score').textContent='0';$('coins').textContent='0';beep(600,.1);last=performance.now();requestAnimationFrame(loop)}
-function end(){playing=false;best=Math.max(best,score);localStorage.neonBest=best;$('best').textContent=best;$('finalScore').textContent=score;$('finalBest').textContent=best;$('over').classList.remove('hidden');beep(130,.3)}
+function end(){playing=false;score=Math.floor(score);best=Math.max(best,score);localStorage.neonBest=best;$('best').textContent=best;$('finalScore').textContent=score;$('finalBest').textContent=best;$('over').classList.remove('hidden');beep(130,.3)}
 function addBurst(x,y,color){for(let i=0;i<13;i++)particles.push({x,y,vx:(Math.random()-.5)*190,vy:(Math.random()-.5)*190,life:.45,color})}
 function spawnObstacle(){let gap= Math.max(105,W*.29),center=45+Math.random()*(W-90);let width= Math.max(35,Math.min(68,W*.15));obstacles.push({x:center,y:-35,w:width,h:18,angle:Math.random()*.4})}
 function spawnCoin(){gems.push({x:25+Math.random()*(W-50),y:-20,r:8,spin:0})}
@@ -40,13 +40,13 @@ $('start').onclick=start;$('again').onclick=start;
 $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇 بی‌صدا':'🔊 صدا';if(!muted)beep()};
 function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
 function drawBackground(dt){ctx.fillStyle='#080d22';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#172653';ctx.lineWidth=1;let offset=(performance.now()/1000*speed*.5)%42;for(let y=-42+offset;y<H;y+=42){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let x=0;x<W;x+=42){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let i=0;i<24;i++){let x=(i*83+30)%W,y=(i*137+performance.now()*.025)%H;ctx.fillStyle='#72eaff55';ctx.fillRect(x,y,2,2)}}
-function loop(t){if(!playing)return;let dt=Math.min((t-last)/1000,.035);last=t;score+=Math.floor(dt*10);speed=190+Math.min(score*.55,260);spawn-=dt;coinSpawn-=dt;if(spawn<=0){spawnObstacle();spawn=Math.max(.48,1.08-score/900)}if(coinSpawn<=0){spawnCoin();coinSpawn=1.35+Math.random()*.9}
+function loop(t){if(!playing)return;let dt=Math.min((t-last)/1000,.035);last=t;score+=dt*10;speed=190+Math.min(score*.55,260);spawn-=dt;coinSpawn-=dt;if(spawn<=0){spawnObstacle();spawn=Math.max(.48,1.08-score/900)}if(coinSpawn<=0){spawnCoin();coinSpawn=1.35+Math.random()*.9}
 if(keys.ArrowLeft)player.target-=330*dt;if(keys.ArrowRight)player.target+=330*dt;player.x+=(player.target-player.x)*Math.min(1,dt*12);
 obstacles.forEach(o=>o.y+=speed*dt);gems.forEach(g=>{g.y+=speed*.82*dt;g.spin+=dt*5});obstacles=obstacles.filter(o=>o.y<H+40);gems=gems.filter(g=>g.y<H+30);
 for(const o of obstacles){if(Math.abs(player.x-o.x)<o.w/2+player.r-2&&Math.abs(player.y-o.y)<o.h/2+player.r-2){addBurst(player.x,player.y,'#ff477e');end();return}}
 for(let i=gems.length-1;i>=0;i--){let g=gems[i];if(Math.hypot(player.x-g.x,player.y-g.y)<player.r+g.r+4){coins++;score+=25;addBurst(g.x,g.y,'#ffe66d');gems.splice(i,1);$('coins').textContent=coins;beep(850,.07)}}
 particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});particles=particles.filter(p=>p.life>0);
-$('score').textContent=score;drawBackground(dt);
+$('score').textContent=Math.floor(score);drawBackground(dt);
 obstacles.forEach(o=>{ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.angle);ctx.shadowBlur=22;ctx.shadowColor='#ff3f8e';ctx.fillStyle='#ff3f8e';roundedRect(-o.w/2,-o.h/2,o.w,o.h,8);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#ffd2e4';roundedRect(-o.w/2+5,-o.h/2+4,o.w-10,3,2);ctx.fill();ctx.restore()});
 gems.forEach(g=>{ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.spin);ctx.shadowBlur=18;ctx.shadowColor='#ffe66d';ctx.fillStyle='#ffe66d';ctx.beginPath();ctx.moveTo(0,-g.r);ctx.lineTo(g.r*.75,0);ctx.lineTo(0,g.r);ctx.lineTo(-g.r*.75,0);ctx.closePath();ctx.fill();ctx.restore()});
 particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
