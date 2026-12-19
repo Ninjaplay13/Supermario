@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080b1b"><title>Neon Escape | فرار نئونی</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&display=swap');
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a18;color:#f5f7ff;font-family:Vazirmatn,Tahoma,sans-serif;touch-action:none}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 20%,#17204a 0,#090d20 48%,#050711 100%)}
+#game{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.78vw);max-width:520px;max-height:920px;overflow:hidden;background:#080d22;border:1px solid #25336c;box-shadow:0 0 55px #2535a044}
+canvas{display:block;width:100%;height:100%}.hud{position:absolute;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:2}.pill{background:#101a38cc;border:1px solid #4354a8;border-radius:14px;padding:7px 13px;font-size:13px;box-shadow:0 0 18px #3a5bff22}.pill b{color:#65f7ff;font-size:18px;margin-right:5px}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:linear-gradient(#070a18b8,#070a18eF);z-index:4}.panel{width:100%;max-width:360px}.logo{font-size:clamp(34px,10vw,54px);font-weight:900;letter-spacing:1px;color:#72faff;text-shadow:0 0 9px #35dfff,0 0 28px #346aff;margin:0 0 4px}.sub{color:#aab8e7;font-size:14px;margin:0 0 23px}.desc{font-size:14px;line-height:2;color:#d4dcff;margin:0 0 20px}.btn{font:800 16px Vazirmatn,Tahoma;border:0;border-radius:14px;padding:13px 28px;color:#061020;background:linear-gradient(100deg,#67f6ff,#9a82ff);box-shadow:0 0 25px #55dfff66;min-width:175px}.small{font-size:12px;color:#8f9bc6;margin-top:16px;line-height:1.9}.hidden{display:none!important}.bottom{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#8b9acb;font-size:11px;pointer-events:none}.sound{position:absolute;right:15px;top:68px;z-index:3;border:1px solid #3c4b8d;background:#101a38cc;color:white;border-radius:12px;padding:7px 10px;font:inherit}
+</style></head>
+<body><main id="game"><canvas id="c"></canvas>
+<div class="hud"><div class="pill">امتیاز <b id="score">0</b></div><div class="pill">رکورد <b id="best">0</b></div><div class="pill">◆ <b id="coins">0</b></div></div>
+<button class="sound" id="sound">🔊 صدا</button>
+<section class="overlay" id="menu"><div class="panel"><h1 class="logo">NEON<br>ESCAPE</h1><p class="sub">فرار نئونی</p><p class="desc">توپ نئونی را هدایت کن، از موانع عبور کن و سکه‌ها را جمع کن!<br>هرچه بیشتر دوام بیاوری، سرعت بازی بالاتر می‌رود.</p><button class="btn" id="start">شروع بازی</button><p class="small">برای حرکت، انگشتت را روی صفحه بکش<br>یا از کلیدهای ← → استفاده کن.</p></div></section>
+<section class="overlay hidden" id="over"><div class="panel"><h2 class="logo">GAME OVER</h2><p class="desc">امتیاز این دور: <b id="finalScore">0</b><br>بهترین رکورد: <b id="finalBest">0</b></p><button class="btn" id="again">دوباره بازی کن</button><p class="small">برای ثبت رکورد جدید تلاش کن!</p></div></section>
+<div class="bottom">NEON ESCAPE · ساخته‌شده برای Ninjaplay</div></main>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),game=document.getElementById('game');
+const $=id=>document.getElementById(id);
+let W=400,H=710,dpr=1,playing=false,score=0,coins=0,best=+(localStorage.neonBest||0),speed=190,last=0,spawn=0,coinSpawn=0,obstacles=[],gems=[],particles=[],player={x:200,y:585,r:12,target:200},keys={},muted=false,audio;
+$('best').textContent=best;
+function resize(){const r=game.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);player.y=H*.81;player.x=Math.min(Math.max(player.x,22),W-22);player.target=player.x}
+addEventListener('resize',resize);resize();
+function beep(f=440,d=.06){if(muted)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function start(){score=0;coins=0;speed=190;spawn=.5;coinSpawn=1;obstacles=[];gems=[];particles=[];player.x=W/2;player.target=W/2;playing=true;$('menu').classList.add('hidden');$('over').classList.add('hidden');$('score').textContent='0';$('coins').textContent='0';beep(600,.1);last=performance.now();requestAnimationFrame(loop)}
+function end(){playing=false;score=Math.floor(score);best=Math.max(best,score);localStorage.neonBest=best;$('best').textContent=best;$('finalScore').textContent=score;$('finalBest').textContent=best;$('over').classList.remove('hidden');beep(130,.3)}
+function addBurst(x,y,color){for(let i=0;i<13;i++)particles.push({x,y,vx:(Math.random()-.5)*190,vy:(Math.random()-.5)*190,life:.45,color})}
+function spawnObstacle(){let gap= Math.max(105,W*.29),center=45+Math.random()*(W-90);let width= Math.max(35,Math.min(68,W*.15));obstacles.push({x:center,y:-35,w:width,h:18,angle:Math.random()*.4})}
+function spawnCoin(){gems.push({x:25+Math.random()*(W-50),y:-20,r:8,spin:0})}
+function moveTo(x){player.target=Math.max(18,Math.min(W-18,x))}
+canvas.addEventListener('pointerdown',e=>{let r=canvas.getBoundingClientRect();moveTo(e.clientX-r.left)});
+canvas.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch'){let r=canvas.getBoundingClientRect();moveTo(e.clientX-r.left)}});
+addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(!playing&&e.key==='Enter')start()});
+addEventListener('keyup',e=>keys[e.key]=false);
+$('start').onclick=start;$('again').onclick=start;
+$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇 بی‌صدا':'🔊 صدا';if(!muted)beep()};
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawBackground(dt){ctx.fillStyle='#080d22';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#172653';ctx.lineWidth=1;let offset=(performance.now()/1000*speed*.5)%42;for(let y=-42+offset;y<H;y+=42){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let x=0;x<W;x+=42){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let i=0;i<24;i++){let x=(i*83+30)%W,y=(i*137+performance.now()*.025)%H;ctx.fillStyle='#72eaff55';ctx.fillRect(x,y,2,2)}}
+function loop(t){if(!playing)return;let dt=Math.min((t-last)/1000,.035);last=t;score+=dt*10;speed=190+Math.min(score*.55,260);spawn-=dt;coinSpawn-=dt;if(spawn<=0){spawnObstacle();spawn=Math.max(.48,1.08-score/900)}if(coinSpawn<=0){spawnCoin();coinSpawn=1.35+Math.random()*.9}
+if(keys.ArrowLeft)player.target-=330*dt;if(keys.ArrowRight)player.target+=330*dt;player.x+=(player.target-player.x)*Math.min(1,dt*12);
+obstacles.forEach(o=>o.y+=speed*dt);gems.forEach(g=>{g.y+=speed*.82*dt;g.spin+=dt*5});obstacles=obstacles.filter(o=>o.y<H+40);gems=gems.filter(g=>g.y<H+30);
+for(const o of obstacles){if(Math.abs(player.x-o.x)<o.w/2+player.r-2&&Math.abs(player.y-o.y)<o.h/2+player.r-2){addBurst(player.x,player.y,'#ff477e');end();return}}
+for(let i=gems.length-1;i>=0;i--){let g=gems[i];if(Math.hypot(player.x-g.x,player.y-g.y)<player.r+g.r+4){coins++;score+=25;addBurst(g.x,g.y,'#ffe66d');gems.splice(i,1);$('coins').textContent=coins;beep(850,.07)}}
+particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});particles=particles.filter(p=>p.life>0);
+$('score').textContent=Math.floor(score);drawBackground(dt);
+obstacles.forEach(o=>{ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.angle);ctx.shadowBlur=22;ctx.shadowColor='#ff3f8e';ctx.fillStyle='#ff3f8e';roundedRect(-o.w/2,-o.h/2,o.w,o.h,8);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#ffd2e4';roundedRect(-o.w/2+5,-o.h/2+4,o.w-10,3,2);ctx.fill();ctx.restore()});
+gems.forEach(g=>{ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.spin);ctx.shadowBlur=18;ctx.shadowColor='#ffe66d';ctx.fillStyle='#ffe66d';ctx.beginPath();ctx.moveTo(0,-g.r);ctx.lineTo(g.r*.75,0);ctx.lineTo(0,g.r);ctx.lineTo(-g.r*.75,0);ctx.closePath();ctx.fill();ctx.restore()});
+particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+ctx.save();ctx.shadowBlur=25;ctx.shadowColor='#51f5ff';ctx.fillStyle='#6df7ff';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#eaffff';ctx.beginPath();ctx.arc(player.x-3,player.y-4,3,0,Math.PI*2);ctx.fill();ctx.restore();
+requestAnimationFrame(loop)}
+drawBackground(0);
+})();
+</script></body></html>
